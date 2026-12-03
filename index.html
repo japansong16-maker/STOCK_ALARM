@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>아침 증시 브리핑</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root { --bg:#f7f7f5; --card:#fff; --fg:#1a1a1a; --muted:#666; --accent:#2563eb; --line:#e5e5e5; }
   @media (prefers-color-scheme: dark) {
@@ -37,6 +41,7 @@
   <p class="note">투자 권유가 아닌 정보 전달용입니다.</p>
 </main>
 <script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   var btn = document.getElementById('speak'), st = document.getElementById('status');
   var t = Date.now(), text = '', speaking = false;
   document.getElementById('date').textContent = new Date().toLocaleDateString('ko-KR', {month:'long', day:'numeric', weekday:'long'});
