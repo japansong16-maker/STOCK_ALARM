@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>아침 증시 브리핑</title>
-<link rel="alternate" type="application/rss+xml" title="아침 증시 브리핑" href="feed.xml">
 <style>
   :root { --bg:#f7f7f5; --card:#fff; --fg:#1a1a1a; --muted:#666; --accent:#2563eb; --line:#e5e5e5; }
   @media (prefers-color-scheme: dark) {
@@ -18,9 +17,6 @@
   #date { color:var(--muted); margin:0 0 20px; }
   button { width:100%; padding:18px; font-size:1.15rem; border:0; border-radius:12px; background:var(--accent); color:#fff; }
   #status { min-height:1.4em; margin:10px 0 0; color:var(--muted); font-size:.9rem; }
-  details { margin-top:20px; border-top:1px solid var(--line); padding-top:14px; text-align:left; }
-  summary { color:var(--muted); cursor:pointer; }
-  audio { width:100%; margin-top:10px; }
   .note { margin-top:20px; font-size:.85rem; color:var(--muted); }
   a { color:var(--accent); }
 </style>
@@ -31,24 +27,20 @@
   <p id="date"></p>
   <button id="speak">▶ 브리핑 듣기</button>
   <p id="status"></p>
-  <details>
-    <summary>기계 음성(MP3)으로 듣기</summary>
-    <audio id="player" controls preload="none"></audio>
-  </details>
-  <p class="note">투자 권유가 아닌 정보 전달용입니다.<br><a href="feed.xml">팟캐스트 RSS</a></p>
+  <p class="note">투자 권유가 아닌 정보 전달용입니다.</p>
 </main>
 <script>
-  var btn = document.getElementById('speak'), st = document.getElementById('status'), p = document.getElementById('player');
+  var btn = document.getElementById('speak'), st = document.getElementById('status');
   var t = Date.now(), text = '', speaking = false;
   document.getElementById('date').textContent = new Date().toLocaleDateString('ko-KR', {month:'long', day:'numeric', weekday:'long'});
-  p.src = 'latest.mp3?t=' + t;   // 캐시 방지
 
   function koVoice() {
     var v = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); });
     return v.find(function (x) { return /google|samsung|neural|natural/i.test(x.name); }) || v[0] || null;
   }
   function speak() {
-    if (!text || !('speechSynthesis' in window)) { p.play(); return; }   // 폰 음성이 없으면 MP3
+    if (!('speechSynthesis' in window)) { st.textContent = '이 브라우저는 음성 읽기를 지원하지 않아요. Chrome으로 열어 주세요.'; return; }
+    if (!text) { st.textContent = '오늘 브리핑을 불러오지 못했어요. 새로고침해 주세요.'; return; }
     speechSynthesis.cancel();
     var sents = text.split(/(?<=[.?!])\s+|\n+/).filter(function (s) { return s.trim(); });
     var voice = koVoice(), i = 0;
@@ -62,8 +54,8 @@
     })();
   }
   btn.onclick = function () {
-    if (speaking) { speaking = false; speechSynthesis.cancel(); btn.textContent = '▶ 이어 듣기'; return; }
-    p.pause(); speak();
+    if (speaking) { speaking = false; speechSynthesis.cancel(); btn.textContent = '▶ 처음부터 듣기'; return; }
+    speak();
   };
   fetch('latest.txt?t=' + t).then(function (r) { return r.ok ? r.text() : ''; }).then(function (s) {
     text = s.trim();
