@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+<channel>
+  <title>아침 증시 브리핑</title>
+  <link>https://japansong16-maker.github.io/STOCK_ALARM/</link>
+  <language>ko</language>
+  <description>매일 아침 증시·경제 브리핑 (투자 권유가 아닌 정보 전달용입니다)</description>
+  <itunes:explicit>false</itunes:explicit>
+  <item>
+    <title>12월 4일 증시 브리핑</title>
+    <guid isPermaLink="false">stock-alarm-2026-12-04</guid>
+    <pubDate>Fri, 04 Dec 2026 07:30:00 +0900</pubDate>
+    <enclosure url="https://japansong16-maker.github.io/STOCK_ALARM/episodes/2026-12-04.mp3" length="1453581" type="audio/mpeg"/>
+    <description>투자 권유가 아닌 정보 전달용입니다.</description>
+  </item>
+</channel>
+</rss>

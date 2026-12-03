@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아침 증시 브리핑</title>
+<link rel="alternate" type="application/rss+xml" title="아침 증시 브리핑" href="feed.xml">
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --fg:#1a1a1a; --muted:#666; --accent:#2563eb; --line:#e5e5e5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111; --card:#1c1c1e; --fg:#f2f2f2; --muted:#a0a0a0; --accent:#60a5fa; --line:#333; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+         background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif; padding:16px; }
+  main { width:100%; max-width:480px; background:var(--card); border-radius:16px; padding:24px 20px; text-align:center; }
+  h1 { font-size:1.4rem; margin:0 0 4px; }
+  #date { color:var(--muted); margin:0 0 20px; }
+  button { width:100%; padding:18px; font-size:1.15rem; border:0; border-radius:12px; background:var(--accent); color:#fff; }
+  #status { min-height:1.4em; margin:10px 0 0; color:var(--muted); font-size:.9rem; }
+  details { margin-top:20px; border-top:1px solid var(--line); padding-top:14px; text-align:left; }
+  summary { color:var(--muted); cursor:pointer; }
+  audio { width:100%; margin-top:10px; }
+  .note { margin-top:20px; font-size:.85rem; color:var(--muted); }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>☀️ 아침 증시 브리핑</h1>
+  <p id="date"></p>
+  <button id="speak">▶ 브리핑 듣기</button>
+  <p id="status"></p>
+  <details>
+    <summary>기계 음성(MP3)으로 듣기</summary>
+    <audio id="player" controls preload="none"></audio>
+  </details>
+  <p class="note">투자 권유가 아닌 정보 전달용입니다.<br><a href="feed.xml">팟캐스트 RSS</a></p>
+</main>
+<script>
+  var btn = document.getElementById('speak'), st = document.getElementById('status'), p = document.getElementById('player');
+  var t = Date.now(), text = '', speaking = false;
+  document.getElementById('date').textContent = new Date().toLocaleDateString('ko-KR', {month:'long', day:'numeric', weekday:'long'});
+  p.src = 'latest.mp3?t=' + t;   // 캐시 방지
+
+  function koVoice() {
+    var v = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); });
+    return v.find(function (x) { return /google|samsung|neural|natural/i.test(x.name); }) || v[0] || null;
+  }
+  function speak() {
+    if (!text || !('speechSynthesis' in window)) { p.play(); return; }   // 폰 음성이 없으면 MP3
+    speechSynthesis.cancel();
+    var sents = text.split(/(?<=[.?!])\s+|\n+/).filter(function (s) { return s.trim(); });
+    var voice = koVoice(), i = 0;
+    speaking = true; btn.textContent = '⏸ 멈추기'; st.textContent = '';
+    (function next() {
+      if (!speaking || i >= sents.length) { speaking = false; btn.textContent = '▶ 다시 듣기'; return; }
+      var u = new SpeechSynthesisUtterance(sents[i++]);
+      u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 1.0;
+      u.onend = next; u.onerror = function () { speaking = false; btn.textContent = '▶ 브리핑 듣기'; };
+      speechSynthesis.speak(u);
+    })();
+  }
+  btn.onclick = function () {
+    if (speaking) { speaking = false; speechSynthesis.cancel(); btn.textContent = '▶ 이어 듣기'; return; }
+    p.pause(); speak();
+  };
+  fetch('latest.txt?t=' + t).then(function (r) { return r.ok ? r.text() : ''; }).then(function (s) {
+    text = s.trim();
+    // 알람을 끄고 열렸을 때 자동 시작 시도 (크롬이 막으면 버튼을 한 번 누르면 됩니다)
+    setTimeout(function () {
+      if ('speechSynthesis' in window) speechSynthesis.getVoices();
+      speak();
+      setTimeout(function () {
+        if (!speechSynthesis.speaking) { speaking = false; btn.textContent = '▶ 브리핑 듣기'; st.textContent = '자동재생이 막혔어요. 버튼을 눌러 주세요.'; }
+      }, 1500);
+    }, 400);
+  });
+</script>
+</body>
+</html>
