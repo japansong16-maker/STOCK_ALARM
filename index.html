@@ -41,6 +41,19 @@
   var t = Date.now(), text = '', speaking = false;
   document.getElementById('date').textContent = new Date().toLocaleDateString('ko-KR', {month:'long', day:'numeric', weekday:'long'});
 
+  // 읽는 동안 화면 꺼짐 방지 (화면이 꺼지면 크롬이 읽기를 멈추기 때문)
+  var wakeLock = null;
+  function keepAwake() {
+    if (!('wakeLock' in navigator) || wakeLock) return;
+    navigator.wakeLock.request('screen').then(function (w) {
+      wakeLock = w; w.addEventListener('release', function () { wakeLock = null; });
+    }).catch(function () {});
+  }
+  function letSleep() { if (wakeLock) { wakeLock.release(); wakeLock = null; } }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && speaking) keepAwake();
+  });
+
   function koVoice() {
     var v = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); });
     return v.find(function (x) { return /google|samsung|neural|natural/i.test(x.name); }) || v[0] || null;
@@ -51,17 +64,17 @@
     speechSynthesis.cancel();
     var sents = text.split(/(?<=[.?!])\s+|\n+/).filter(function (s) { return s.trim(); });
     var voice = koVoice(), i = 0;
-    speaking = true; btn.textContent = '⏸ 멈추기'; st.textContent = '';
+    speaking = true; btn.textContent = '⏸ 멈추기'; st.textContent = ''; keepAwake();
     (function next() {
-      if (!speaking || i >= sents.length) { speaking = false; btn.textContent = '▶ 다시 듣기'; return; }
+      if (!speaking || i >= sents.length) { speaking = false; letSleep(); btn.textContent = '▶ 다시 듣기'; return; }
       var u = new SpeechSynthesisUtterance(sents[i++]);
       u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 1.0;
-      u.onend = next; u.onerror = function () { speaking = false; btn.textContent = '▶ 브리핑 듣기'; };
+      u.onend = next; u.onerror = function () { speaking = false; letSleep(); btn.textContent = '▶ 브리핑 듣기'; };
       speechSynthesis.speak(u);
     })();
   }
   btn.onclick = function () {
-    if (speaking) { speaking = false; speechSynthesis.cancel(); btn.textContent = '▶ 처음부터 듣기'; return; }
+    if (speaking) { speaking = false; speechSynthesis.cancel(); letSleep(); btn.textContent = '▶ 처음부터 듣기'; return; }
     speak();
   };
   // 텍스트 브리핑(briefing.md) 표시
@@ -94,7 +107,7 @@
       if ('speechSynthesis' in window) speechSynthesis.getVoices();
       speak();
       setTimeout(function () {
-        if (!speechSynthesis.speaking) { speaking = false; btn.textContent = '▶ 브리핑 듣기'; st.textContent = '자동재생이 막혔어요. 버튼을 눌러 주세요.'; }
+        if (!speechSynthesis.speaking) { speaking = false; letSleep(); btn.textContent = '▶ 브리핑 듣기'; st.textContent = '자동재생이 막혔어요. 버튼을 눌러 주세요.'; }
       }, 1500);
     }, 400);
   });
