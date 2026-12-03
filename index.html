@@ -17,6 +17,12 @@
   #date { color:var(--muted); margin:0 0 20px; }
   button { width:100%; padding:18px; font-size:1.15rem; border:0; border-radius:12px; background:var(--accent); color:#fff; }
   #status { min-height:1.4em; margin:10px 0 0; color:var(--muted); font-size:.9rem; }
+  #brief { margin-top:24px; text-align:left; border-top:1px solid var(--line); padding-top:16px; line-height:1.6; font-size:.95rem; }
+  #brief h2 { font-size:1.1rem; margin:0 0 8px; }
+  #brief h3 { font-size:1rem; margin:18px 0 6px; }
+  #brief ul { margin:0; padding-left:1.2em; }
+  #brief li { margin:4px 0; }
+  #brief a { word-break:break-all; }
   .note { margin-top:20px; font-size:.85rem; color:var(--muted); }
   a { color:var(--accent); }
 </style>
@@ -27,6 +33,7 @@
   <p id="date"></p>
   <button id="speak">▶ 브리핑 듣기</button>
   <p id="status"></p>
+  <section id="brief"></section>
   <p class="note">투자 권유가 아닌 정보 전달용입니다.</p>
 </main>
 <script>
@@ -57,6 +64,29 @@
     if (speaking) { speaking = false; speechSynthesis.cancel(); btn.textContent = '▶ 처음부터 듣기'; return; }
     speak();
   };
+  // 텍스트 브리핑(briefing.md) 표시
+  function esc(x) { return x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function inline(x) {
+    return esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  }
+  function render(md) {
+    var out = [], inList = false;
+    md.split('\n').forEach(function (l) {
+      var m;
+      if (/^\s*[-*]\s+/.test(l)) { if (!inList) { out.push('<ul>'); inList = true; } out.push('<li>' + inline(l.replace(/^\s*[-*]\s+/, '')) + '</li>'); return; }
+      if (inList) { out.push('</ul>'); inList = false; }
+      if ((m = l.match(/^#\s+(.*)/))) out.push('<h2>' + inline(m[1]) + '</h2>');
+      else if ((m = l.match(/^#{2,}\s+(.*)/))) out.push('<h3>' + inline(m[1]) + '</h3>');
+      else if (l.trim()) out.push('<p>' + inline(l) + '</p>');
+    });
+    if (inList) out.push('</ul>');
+    return out.join('');
+  }
+  fetch('briefing.md?t=' + t).then(function (r) { return r.ok ? r.text() : ''; }).then(function (md) {
+    if (md.trim()) document.getElementById('brief').innerHTML = render(md);
+  });
+
   fetch('latest.txt?t=' + t).then(function (r) { return r.ok ? r.text() : ''; }).then(function (s) {
     text = s.trim();
     // 알람을 끄고 열렸을 때 자동 시작 시도 (크롬이 막으면 버튼을 한 번 누르면 됩니다)
