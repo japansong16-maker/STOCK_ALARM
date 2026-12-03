@@ -59,40 +59,6 @@
     if (document.visibilityState === 'visible' && speaking) keepAwake();
   });
 
-  // 백그라운드 유지 실험: 거의 들리지 않는 오디오를 반복 재생해서
-  // 크롬이 이 페이지를 '재생 중'으로 보고 화면이 꺼져도 멈추지 않게 합니다.
-  var keepAlive = null, curU = null;
-  function silentWavUrl() {
-    var rate = 8000, n = rate * 2, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
-    function str(o, x) { for (var k = 0; k < x.length; k++) v.setUint8(o + k, x.charCodeAt(k)); }
-    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt ');
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    str(36, 'data'); v.setUint32(40, n * 2, true);
-    for (var k = 0; k < n; k++) v.setInt16(44 + k * 2, (k % 2) ? 2 : -2, true);  // 귀에 안 들리는 아주 작은 신호
-    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
-  }
-  function startKeepAlive() {
-    if (!keepAlive) { keepAlive = new Audio(silentWavUrl()); keepAlive.loop = true; }
-    keepAlive.play().catch(function () {});
-    if ('mediaSession' in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: '아침 증시 브리핑', artist: '증시브리핑',
-        artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
-      navigator.mediaSession.playbackState = 'playing';
-      try {
-        navigator.mediaSession.setActionHandler('pause', function () { stopSpeaking('▶ 처음부터 듣기'); });
-        navigator.mediaSession.setActionHandler('play', function () { speak(); });
-      } catch (e) {}
-    }
-  }
-  function stopKeepAlive() {
-    if (keepAlive) keepAlive.pause();
-    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
-  }
-  function stopSpeaking(label) {
-    speaking = false; curU = null; speechSynthesis.cancel(); letSleep(); stopKeepAlive(); btn.textContent = label;
-  }
-
   function koVoice() {
     var v = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); });
     return v.find(function (x) { return /google|samsung|neural|natural/i.test(x.name); }) || v[0] || null;
@@ -101,18 +67,19 @@
     if (!('speechSynthesis' in window)) { st.textContent = '이 브라우저는 음성 읽기를 지원하지 않아요. Chrome으로 열어 주세요.'; return; }
     if (!text) { st.textContent = '오늘 브리핑을 불러오지 못했어요. 새로고침해 주세요.'; return; }
     speechSynthesis.cancel();
-    var voice = koVoice();
-    speaking = true; btn.textContent = '⏸ 멈추기'; st.textContent = ''; keepAwake(); startKeepAlive();
-    // 문장별로 끊지 않고 한 번에 넘깁니다(백그라운드에서 다음 문장을 못 넘기는 문제 방지)
-    var u = new SpeechSynthesisUtterance(text.replace(/\n+/g, ' '));
-    u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 1.0;
-    curU = u;  // 이전 문장 취소 이벤트가 새 읽기를 멈추지 않도록 현재 것만 처리
-    u.onend = function () { if (u === curU && speaking) stopSpeaking('▶ 다시 듣기'); };
-    u.onerror = function () { if (u === curU && speaking) stopSpeaking('▶ 브리핑 듣기'); };
-    speechSynthesis.speak(u);
+    var sents = text.split(/(?<=[.?!])\s+|\n+/).filter(function (s) { return s.trim(); });
+    var voice = koVoice(), i = 0;
+    speaking = true; btn.textContent = '⏸ 멈추기'; st.textContent = ''; keepAwake();
+    (function next() {
+      if (!speaking || i >= sents.length) { speaking = false; letSleep(); btn.textContent = '▶ 다시 듣기'; return; }
+      var u = new SpeechSynthesisUtterance(sents[i++]);
+      u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 1.0;
+      u.onend = next; u.onerror = function () { speaking = false; letSleep(); btn.textContent = '▶ 브리핑 듣기'; };
+      speechSynthesis.speak(u);
+    })();
   }
   btn.onclick = function () {
-    if (speaking) { stopSpeaking('▶ 처음부터 듣기'); return; }
+    if (speaking) { speaking = false; speechSynthesis.cancel(); letSleep(); btn.textContent = '▶ 처음부터 듣기'; return; }
     speak();
   };
   // 텍스트 브리핑(briefing.md) 표시
@@ -145,7 +112,7 @@
       if ('speechSynthesis' in window) speechSynthesis.getVoices();
       speak();
       setTimeout(function () {
-        if (!speechSynthesis.speaking) { stopSpeaking('▶ 브리핑 듣기'); st.textContent = '자동재생이 막혔어요. 버튼을 눌러 주세요.'; }
+        if (!speechSynthesis.speaking) { speaking = false; letSleep(); btn.textContent = '▶ 브리핑 듣기'; st.textContent = '자동재생이 막혔어요. 버튼을 눌러 주세요.'; }
       }, 1500);
     }, 400);
   });
