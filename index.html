@@ -20,6 +20,8 @@
   h1 { font-size:1.4rem; margin:0 0 4px; }
   #date { color:var(--muted); margin:0 0 20px; }
   button { width:100%; padding:18px; font-size:1.15rem; border:0; border-radius:12px; background:var(--accent); color:#fff; }
+  #voicebox { margin-top:12px; font-size:.9rem; color:var(--muted); }
+  #voice { margin-left:6px; padding:6px; font-size:.9rem; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); max-width:65%; }
   #status { min-height:1.4em; margin:10px 0 0; color:var(--muted); font-size:.9rem; }
   #brief { margin-top:24px; text-align:left; border-top:1px solid var(--line); padding-top:16px; line-height:1.6; font-size:.95rem; }
   #brief h2 { font-size:1.1rem; margin:0 0 8px; }
@@ -37,13 +39,14 @@
   <p id="date"></p>
   <button id="speak">▶ 브리핑 듣기</button>
   <p id="status"></p>
+  <div id="voicebox">목소리 <select id="voice"><option value="">폰 기본 목소리</option></select></div>
   <section id="brief"></section>
   <p class="note">투자 권유가 아닌 정보 전달용입니다.</p>
 </main>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   var btn = document.getElementById('speak'), st = document.getElementById('status');
-  var t = Date.now(), text = '', speaking = false;
+  var t = Date.now(), text = '', speaking = false, gen = 0;
   document.getElementById('date').textContent = new Date().toLocaleDateString('ko-KR', {month:'long', day:'numeric', weekday:'long'});
 
   // 읽는 동안 화면 꺼짐 방지 (화면이 꺼지면 크롬이 읽기를 멈추기 때문)
@@ -59,27 +62,47 @@
     if (document.visibilityState === 'visible' && speaking) keepAwake();
   });
 
-  function koVoice() {
+  // 목소리: 기본은 폰 설정(텍스트 음성 변환) 목소리. 직접 고른 목소리는 이 폰에 기억합니다.
+  var sel = document.getElementById('voice'), saved = '';
+  try { saved = localStorage.getItem('voice') || ''; } catch (e) {}
+  function fillVoices() {
+    if (!('speechSynthesis' in window)) return;
     var v = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); });
-    return v.find(function (x) { return /google|samsung|neural|natural/i.test(x.name); }) || v[0] || null;
+    if (!v.length) return;
+    sel.length = 1;
+    v.forEach(function (x) {
+      var o = document.createElement('option'); o.value = x.voiceURI || x.name;
+      o.textContent = x.name + (x.default ? ' (기본)' : ''); sel.appendChild(o);
+    });
+    sel.value = saved; if (sel.value !== saved) sel.value = '';
+  }
+  if ('speechSynthesis' in window) { fillVoices(); speechSynthesis.onvoiceschanged = fillVoices; }
+  sel.onchange = function () {
+    saved = sel.value; try { localStorage.setItem('voice', saved); } catch (e) {}
+    if (speaking) speak();  // 듣는 중이면 새 목소리로 처음부터
+  };
+  function koVoice() {
+    if (!saved) return null;  // null 이면 폰 기본 목소리 사용
+    return speechSynthesis.getVoices().find(function (x) { return (x.voiceURI || x.name) === saved; }) || null;
   }
   function speak() {
     if (!('speechSynthesis' in window)) { st.textContent = '이 브라우저는 음성 읽기를 지원하지 않아요. Chrome으로 열어 주세요.'; return; }
     if (!text) { st.textContent = '오늘 브리핑을 불러오지 못했어요. 새로고침해 주세요.'; return; }
     speechSynthesis.cancel();
     var sents = text.split(/(?<=[.?!])\s+|\n+/).filter(function (s) { return s.trim(); });
-    var voice = koVoice(), i = 0;
+    var voice = koVoice(), i = 0, my = ++gen;  // my: 이번 읽기 번호(이전 읽기의 취소 이벤트 무시용)
     speaking = true; btn.textContent = '⏸ 멈추기'; st.textContent = ''; keepAwake();
     (function next() {
+      if (my !== gen) return;
       if (!speaking || i >= sents.length) { speaking = false; letSleep(); btn.textContent = '▶ 다시 듣기'; return; }
       var u = new SpeechSynthesisUtterance(sents[i++]);
       u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 1.0;
-      u.onend = next; u.onerror = function () { speaking = false; letSleep(); btn.textContent = '▶ 브리핑 듣기'; };
+      u.onend = next; u.onerror = function () { if (my !== gen) return; speaking = false; letSleep(); btn.textContent = '▶ 브리핑 듣기'; };
       speechSynthesis.speak(u);
     })();
   }
   btn.onclick = function () {
-    if (speaking) { speaking = false; speechSynthesis.cancel(); letSleep(); btn.textContent = '▶ 처음부터 듣기'; return; }
+    if (speaking) { gen++; speaking = false; speechSynthesis.cancel(); letSleep(); btn.textContent = '▶ 처음부터 듣기'; return; }
     speak();
   };
   // 텍스트 브리핑(briefing.md) 표시
