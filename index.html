@@ -58,14 +58,14 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && speaking) keepAwake();
   });
-  // 홈 버튼으로 나갔다가 다시 열면: 10분 넘게 지났거나 날짜가 바뀌었으면 새로고침해서
-  // 최신 브리핑을 받고 처음부터 자동으로 읽기 (다음 날 아침 알람 대비)
-  var hiddenAt = 0, loadedDay = new Date().toDateString();
+  // 홈 버튼으로 나갔다가 다시 열면 항상 새로고침: 최신 브리핑을 받고 처음부터 자동으로 읽기
+  // (다음 날 아침 루틴이 뒤에 떠 있던 앱을 열어도 새로 시작되도록)
+  var wasHidden = false;
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
-    if (hiddenAt && (Date.now() - hiddenAt > 10 * 60 * 1000 || new Date().toDateString() !== loadedDay)) location.reload();
+    if (document.visibilityState === 'hidden') { wasHidden = true; return; }
+    if (wasHidden) location.reload();
   });
-  window.addEventListener('pageshow', function (e) { if (e.persisted && new Date().toDateString() !== loadedDay) location.reload(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
 
   function koVoice() {
     var v = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); });
