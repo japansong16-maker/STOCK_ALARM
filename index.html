@@ -116,7 +116,14 @@
       if ('speechSynthesis' in window) speechSynthesis.getVoices();
       speak();
       setTimeout(function () {
-        if (!speechSynthesis.speaking) { speaking = false; letSleep(); btn.textContent = '▶ 브리핑 듣기'; st.textContent = '자동재생이 막혔어요. 버튼을 눌러 주세요.'; }
+        if (!speechSynthesis.speaking) { speaking = false; letSleep(); btn.textContent = '▶ 브리핑 듣기'; st.textContent = '자동재생이 막혔어요. 화면 아무 곳이나 한 번 눌러 주세요.';
+          // 화면 어디를 눌러도 시작 (링크·버튼 제외)
+          document.addEventListener('click', function tap(e) {
+            if (e.target.closest('a, button')) return;
+            document.removeEventListener('click', tap);
+            if (!speaking) speak();
+          });
+        }
       }, 1500);
     }, 400);
   });
