@@ -35,6 +35,7 @@
 <main>
   <h1>☀️ 아침 증시 브리핑</h1>
   <p id="date"></p>
+  <video id="awake" src="data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAMLEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggL17AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAwV0GNTGF2ZjYwLjE2LjEwMESJiEDDiAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYiUCRFt3kFPYpyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhDuaygDgibCBQLqBQJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDBzc9ZjwItjxYiUCRFt3kFPYmfIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MTAuMDAwMDAwMDAwAB9DtnVAyueBAKOqgQAAgPACAJ0BKkAAQAAARwiFhYiZhIgCggAGcDxCYAqyIPcwAP7/j7wAo52BA+gAMQIAARAQABgAGdf0DAABLAYApgD+/6tQgKOdgQfQADECAAEQEAAYABnX9AwAASwGAKYA/v+rUICjnYELuAAxAgABEBAAGAAZ1/QMAAEsBgCmAP7/q1CAo52BD6AAMQIAARAQABgAGdf0DAABLAYApgD+/6tQgKOdgROIADECAAEQEAAYABnX9AwAASwGAKYA/v+rUIAfQ7Z1QIDnghdwo52BAAAAMQIAARAQABgAGdf0DAABLAYApgD+/6tQgKOdgQPoADECAAEQEAAYABnX9AwAASwGAKYA/v+rUICjnYEH0AAxAgABEBAAGAAZ1/QMAAEsBgCmAP7/q1CAo52BC7gAMQIAARAQABgAGdf0DAABLAYApgD+/6tQgBxTu2uRu4+zgQC3iveBAfGCAZ/wgQM=" muted loop playsinline style="position:fixed;bottom:0;right:0;width:2px;height:2px;opacity:0.01;pointer-events:none"></video>
   <button id="speak">▶ 브리핑 듣기</button>
   <p id="status"></p>
   <section id="brief"></section>
@@ -48,13 +49,16 @@
 
   // 읽는 동안 화면 꺼짐 방지 (화면이 꺼지면 크롬이 읽기를 멈추기 때문)
   var wakeLock = null;
+  // 삼성인터넷 등 Wake Lock이 안 듣는 브라우저용 예비책: 소리 없는 작은 영상을 반복 재생
+  var vid = document.getElementById('awake');
   function keepAwake() {
+    try { var p = vid.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
     if (!('wakeLock' in navigator) || wakeLock) return;
     navigator.wakeLock.request('screen').then(function (w) {
       wakeLock = w; w.addEventListener('release', function () { wakeLock = null; });
     }).catch(function () {});
   }
-  function letSleep() { if (wakeLock) { wakeLock.release(); wakeLock = null; } }
+  function letSleep() { try { vid.pause(); } catch (e) {} if (wakeLock) { wakeLock.release(); wakeLock = null; } }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && speaking) keepAwake();
   });
