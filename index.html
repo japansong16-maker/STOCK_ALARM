@@ -58,14 +58,19 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && speaking) keepAwake();
   });
-  // 홈 버튼으로 나갔다가 다시 열면 항상 새로고침: 최신 브리핑을 받고 처음부터 자동으로 읽기
-  // (다음 날 아침 루틴이 뒤에 떠 있던 앱을 열어도 새로 시작되도록)
-  var wasHidden = false;
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') { wasHidden = true; return; }
-    if (wasHidden) location.reload();
-  });
-  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+  // 뒤에 떠 있던 앱이 다음 날 다시 열리면 새로고침해서 오늘 브리핑을 받기.
+  // 같은 날 안에서는 새로고침하지 않음(알람 화면·잠금 해제 중 반복 새로고침 방지),
+  // 새로고침은 1분에 한 번까지만.
+  var loadedDay = new Date().toDateString();
+  function maybeReload() {
+    if (new Date().toDateString() === loadedDay) return;
+    var last = 0; try { last = +sessionStorage.getItem('rl') || 0; } catch (e) {}
+    if (Date.now() - last < 60000) return;
+    try { sessionStorage.setItem('rl', Date.now()); } catch (e) {}
+    location.reload();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') maybeReload(); });
+  window.addEventListener('pageshow', maybeReload);
 
   function koVoice() {
     var v = speechSynthesis.getVoices().filter(function (x) { return /^ko/i.test(x.lang); });
